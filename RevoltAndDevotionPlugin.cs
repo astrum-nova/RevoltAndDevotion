@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Linq;
 using BepInEx;
@@ -23,24 +24,33 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     private const float WIDOW_GROUND = 18.5f;
     private static bool foundWidowControl;
     private static bool foundSinnerControl;
+    private static bool widowP3;
+    private static PlayMakerFSM widowControl;
+    private static PlayMakerFSM sinnerControl;
+    private static HealthManager widowHealthManager;
+    private static HealthManager sinnerHealthManager;
+    private static int WIDOW_PHASE_1 = 1300;
+    private static int WIDOW_PHASE_2 = 1000;
+    private static int WIDOW_PHASE_3 = 630;
+    private static bool p2ForBoth;
     private void Awake()
     {
         Instance = this;
         Logger.LogInfo($"Plugin {Name} ({Id}) has loaded!");
         Harmony.CreateAndPatchAll(typeof(RevoltAndDevotionPlugin));
-        Harmony.CreateAndPatchAll(typeof(PlayMakerUpdatePatch));
     }
     public void OnEnable() => SceneManager.sceneLoaded += sceneLoadSetup;
     public void OnDisable() => SceneManager.sceneLoaded -= sceneLoadSetup;
     private void sceneLoadSetup(Scene scene, LoadSceneMode mode)
     {
-        log("Loaded scene: " + scene.name);
-
         switch (scene.name)
         {
             case "Slab_10b":
                 SpawnWidow();
                 return;
+            default:
+                //! RESET LOGIC HERE
+                break;
         }
     }
     private static async void SpawnWidow()
@@ -51,16 +61,19 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
             targetScene: SceneManager.GetSceneByName("Slab_10b"));
         SetupWidow(widow);
     }
-    private static PlayMakerFSM widowControl;
-    private static PlayMakerFSM sinnerControl;
     private static void SetupWidow(GameObject widowClone)
     {
         widowClone.transform.position = new Vector3(47, WIDOW_GROUND, 0f);
         var spinnerBoss = WidowSceneLoader.FindGameObjectInChildren("Spinner Boss", widowClone);
         widowControl = spinnerBoss.LocateMyFSM("Control");
+        widowHealthManager = widowControl.gameObject.GetComponent<HealthManager>();
         foundWidowControl = true;
         widowControl.GetFirstActionOfType<RandomFloat>("Random Pos")!.min = 25;
         widowControl.GetFirstActionOfType<RandomFloat>("Random Pos")!.max = 52;
+        widowControl.GetFirstActionOfType<RandomFloat>("Close Pos")!.min = 25;
+        widowControl.GetFirstActionOfType<RandomFloat>("Close Pos")!.max = 52;
+        widowControl.GetFirstActionOfType<RandomFloat>("Close Pos Low")!.min = 25;
+        widowControl.GetFirstActionOfType<RandomFloat>("Close Pos Low")!.max = 52;
         widowControl.GetFirstActionOfType<CheckXPosition>("Set Scuttle")!.compareTo = 38.5f;
         widowControl.GetFirstActionOfType<CheckXPosition>("Scream Side")!.compareTo = 38.5f;
         widowControl.GetFirstActionOfType<CheckXPosition>("Ptn Choice")!.compareTo = 33;
@@ -71,6 +84,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         widowControl.GetFirstActionOfType<FloatClamp>("SlamString 3")!.maxValue = 52;
         widowControl.GetFirstActionOfType<FloatCompare>("Aim SlamString")!.float2 = 52;
         widowControl.GetLastActionOfType<FloatCompare>("Aim SlamString")!.float2 = 25;
+        widowControl.GetLastActionOfType<Wait>("Death Stagger F")!.time = 1.2f;
         shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams L"));
         shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams L 2"));
         shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams R"));
@@ -83,15 +97,17 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 2"));
         shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 3"));
         shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 4"));
+        
+        widowHealthManager.hp = WIDOW_PHASE_1;
+        widowControl.GetLastActionOfType<CompareHP>("Phase Check")!.integer2 = WIDOW_PHASE_2;
+        
         widowControl.Fsm.manualUpdate = true;
         widowClone.SetActive(true);
+        PlayerData.instance.encounteredFirstWeaver = true;
     }
     private static void shiftSlams(SpawnObjectFromGlobalPoolDelay[] bells)
     {
-        for (var index = 0; index < bells.Length; index++)
-        { 
-            bells[index].position.Value -= new Vector3(14.5f, 0, 0);
-        }
+        foreach (var t in bells) t.position.Value -= new Vector3(14.5f, 0, 0);
     }
     [HarmonyPrefix]
     [HarmonyPatch(typeof(PlayMakerFSM), "Start")]
@@ -109,28 +125,29 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         if (state?.Transitions == null) return;
         var transitions = state.Transitions.ToList();
         var removedCount = transitions.RemoveAll(t => t.EventName == eventName);
-        if (removedCount > 0)
-        {
-            state.Transitions = transitions.ToArray();
-            Debug.Log($"[Mod] Removed {removedCount} transition(s) for event '{eventName}' from state '{stateName}'");
-        }
+        if (removedCount > 0) state.Transitions = transitions.ToArray();
     }
     [HarmonyPostfix]
     [HarmonyPatch(typeof(FsmState), "OnEnter")]
     private static void OnFsmStateEntered(FsmState __instance)
     {
-        if (__instance.Fsm.FsmComponent.name == "First Weaver" && __instance.name is "Refight Appear" or "Intro Flourish")
-        {
-            sinnerControl = __instance.Fsm.FsmComponent;
-            foundSinnerControl = true;
-            widowControl.SetState("Set Intro Pos");
-            widowControl.gameObject.transform.position = new Vector3(32, 12, 0f);
-            widowControl.Fsm.manualUpdate = false;
-            Instance.StartCoroutine(FixWidowScream());
-        }
         switch (__instance.Fsm.FsmComponent.name)
         {
             case "First Weaver":
+                if (!foundSinnerControl && __instance.name is "Refight Appear" or "Intro Flourish")
+                {
+                    sinnerControl = __instance.Fsm.FsmComponent;
+                    sinnerHealthManager = sinnerControl.gameObject.GetComponent<HealthManager>();
+                    foundSinnerControl = true;
+                    widowControl.SetState("Set Intro Pos");
+                    widowControl.gameObject.transform.position = new Vector3(32, 12, 0f);
+                    widowControl.Fsm.manualUpdate = false;
+                    RemoveEventFromState(sinnerControl, "Bind?", "BIND");
+                    Destroy(sinnerControl.gameObject.LocateMyFSM("Fake Death"));
+                    Destroy(sinnerControl.gameObject.LocateMyFSM("Stun Control"));
+                    Destroy(widowControl.gameObject.LocateMyFSM("Fake Death"));
+                    Destroy(widowControl.gameObject.LocateMyFSM("Stun Control"));
+                }
                 SinnerHandler(__instance.name);
                 break;
             case "Spinner Boss":
@@ -140,7 +157,6 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     }
     private static void SinnerHandler(string stateName)
     {
-        //log("SINNER STATE ENTERED: " + stateName);
         switch (stateName)
         {
 
@@ -148,30 +164,46 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     }
     private static void WidowHandler(string stateName)
     {
-        //log("WIDOW STATE ENTERED: " + stateName);
         switch (stateName)
         {
-            
+            case "Death Stagger":
+                widowControl.SetState("Tele Out");
+                Instance.StartCoroutine(StopWidowAfterDeath());
+                break;
         }
     }
-    private static void SetWidowPos(Vector3 newPos) => widowControl.gameObject.transform.position = newPos;
-    private static IEnumerator FixWidowScream()
+
+    private static IEnumerator StopWidowAfterDeath()
     {
-        yield return new WaitForSeconds(0.1f);
-        widowControl.SetState("Scream Start");
+        yield return new WaitForSeconds(0.25f);
+        widowControl.Fsm.manualUpdate = true;
     }
+    private static void SetWidowPos(Vector3 newPos) => widowControl.gameObject.transform.position = newPos;
     private void LateUpdate()
     {
-        if (foundWidowControl && widowControl.gameObject.transform.position.y < 12)
+        if (!foundWidowControl || !foundSinnerControl) return;
+        if (widowControl.gameObject.transform.position.y < 12)
         {
             SetWidowPos(new Vector3(widowControl.gameObject.transform.position.x, 12, 0));
             if (widowControl.ActiveStateName.StartsWith("DashSlash") && !widowControl.ActiveStateName.EndsWith("Land")) widowControl.SetState("DashSlash Land");
         }
+        if (sinnerHealthManager.hp != widowHealthManager.hp)
+        {
+            sinnerHealthManager.hp = Math.Min(sinnerHealthManager.hp, widowHealthManager.hp);
+            widowHealthManager.hp = Math.Min(sinnerHealthManager.hp, widowHealthManager.hp);
+            if (!p2ForBoth && widowHealthManager.hp < WIDOW_PHASE_3)
+            {
+                sinnerControl.SetState("Death Stagger F");
+                widowControl.SetState("Death Stagger F");
+                p2ForBoth = true;
+            }
+            if (sinnerHealthManager.hp <= 0 || widowHealthManager.hp <= 0)
+            {
+                sinnerHealthManager.Die(0, AttackTypes.Generic, false);
+                widowHealthManager.Die(0, AttackTypes.Generic, false);
+            }
+        }
     }
-}
-public static class PlayMakerUpdatePatch
-{
-
 }
 //! Slab_10b
 //! Belltown_Shrine

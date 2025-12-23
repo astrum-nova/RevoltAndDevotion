@@ -46,10 +46,6 @@ internal static class WidowSceneLoader
         AssetBundle bundlePathLoad = AssetBundle.LoadFromFile(bundlePath);
         AssetBundle bundleBellsLoad = AssetBundle.LoadFromFile(bundleBells);
 
-        //GameObject projectilePrefab = bundleBellsLoad.LoadAsset<GameObject>("Spinner_Harp_Projectile");
-        var AllBellAssets = bundleBellsLoad.LoadAllAssets();
-        var SpinnerAtkBellControl = (AllBellAssets.FirstOrDefault(asset => asset.name == "Spinner AtkBell") as GameObject)!.GetComponent<PlayMakerFSM>();
-        
         // 2. Load scene additively
         await SceneManager.LoadSceneAsync(sourceScene, LoadSceneMode.Additive);
 
