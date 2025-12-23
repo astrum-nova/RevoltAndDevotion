@@ -21,7 +21,6 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     public static void log(string msg) => logger.LogInfo(msg);
     //! DEBUG
     private static RevoltAndDevotionPlugin Instance { get; set; } = null!;
-    private const float WIDOW_GROUND = 18.5f;
     private static bool foundWidowControl;
     private static bool foundSinnerControl;
     private static bool widowP3;
@@ -29,9 +28,10 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     private static PlayMakerFSM sinnerControl;
     private static HealthManager widowHealthManager;
     private static HealthManager sinnerHealthManager;
-    private static int WIDOW_PHASE_1 = 1300;
-    private static int WIDOW_PHASE_2 = 1000;
-    private static int WIDOW_PHASE_3 = 630;
+    private const float WIDOW_GROUND = 18.5f;
+    private const int WIDOW_PHASE_1 = 1300;
+    private const int WIDOW_PHASE_2 = 1000;
+    private const int WIDOW_PHASE_3 = 630;
     private static bool p2ForBoth;
     private void Awake()
     {
@@ -115,6 +115,8 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     {
         if (__instance.name.StartsWith("Spinner AtkBell"))
         {
+            //TODO: This runs for every time a bell is pulled from the pool, but the bells in the pool eventually
+            //TODO: delete all the Wall L/R states, this means we run RemoveEventFromState for every bell pull, optimize!!
             RemoveEventFromState(__instance, "Air", "WALL L");
             RemoveEventFromState(__instance, "Air", "WALL R");
         }
@@ -142,7 +144,6 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
                     widowControl.SetState("Set Intro Pos");
                     widowControl.gameObject.transform.position = new Vector3(32, 12, 0f);
                     widowControl.Fsm.manualUpdate = false;
-                    RemoveEventFromState(sinnerControl, "Bind?", "BIND");
                     Destroy(sinnerControl.gameObject.LocateMyFSM("Fake Death"));
                     Destroy(sinnerControl.gameObject.LocateMyFSM("Stun Control"));
                     Destroy(widowControl.gameObject.LocateMyFSM("Fake Death"));
@@ -172,13 +173,13 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
                 break;
         }
     }
-
     private static IEnumerator StopWidowAfterDeath()
     {
         yield return new WaitForSeconds(0.25f);
         widowControl.Fsm.manualUpdate = true;
     }
     private static void SetWidowPos(Vector3 newPos) => widowControl.gameObject.transform.position = newPos;
+    private static int lastSinnerHp = 0;
     private void LateUpdate()
     {
         if (!foundWidowControl || !foundSinnerControl) return;
@@ -189,8 +190,11 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         }
         if (sinnerHealthManager.hp != widowHealthManager.hp)
         {
-            sinnerHealthManager.hp = Math.Min(sinnerHealthManager.hp, widowHealthManager.hp);
-            widowHealthManager.hp = Math.Min(sinnerHealthManager.hp, widowHealthManager.hp);
+            var sharedHp = lastSinnerHp >= sinnerHealthManager.hp
+                ? Math.Min(sinnerHealthManager.hp, widowHealthManager.hp)
+                : Math.Max(sinnerHealthManager.hp, widowHealthManager.hp);
+            sinnerHealthManager.hp = sharedHp;
+            widowHealthManager.hp = sharedHp;
             if (!p2ForBoth && widowHealthManager.hp < WIDOW_PHASE_3)
             {
                 sinnerControl.SetState("Death Stagger F");
@@ -202,6 +206,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
                 sinnerHealthManager.Die(0, AttackTypes.Generic, false);
                 widowHealthManager.Die(0, AttackTypes.Generic, false);
             }
+            lastSinnerHp = sinnerHealthManager.hp;
         }
     }
 }
