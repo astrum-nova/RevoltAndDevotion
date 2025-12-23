@@ -51,8 +51,17 @@ internal static class WidowSceneLoader
         bellsBundle = null;
         string bundlePath = Path.Combine(sceneFolder, $"{sourceScene}.bundle".ToLower());
         sceneBundle = AssetBundle.LoadFromFile(bundlePath);
-        string bundleBells = Path.Combine(bellsFolder, "localpoolprefabs_assets_areabell.bundle".ToLower());
-        bellsBundle = AssetBundle.LoadFromFile(bundleBells);
+        LoadAsset("materials_assets_areabell.bundle");
+        LoadAsset("tk2dcollections_assets_areabell.bundle");
+        LoadAsset("localpoolprefabs_assets_areabell.bundle");
+        LoadAsset("enemycorpses_assets_areabell.bundle");
+        LoadAsset("tk2danimations_assets_areabell.bundle");
+        LoadAsset("fsmtemplates_assets_areabell.bundle");
+        LoadAsset("animations_assets_areabell.bundle");
+        LoadAsset("textures_assets_areabell.bundle");
+        //TODO: TRY FIXING MISSING THREADS ON GROUND BELLS
+        //TODO: FIX ERRORS WHEN LOADING THESE EVERY TIME, MAYBE STORE THEM AND UNLOAD THEM ALL ON DEATH OR SCENE EXIT OR SOMETHING IDK
+        
         await SceneManager.LoadSceneAsync(sourceScene, LoadSceneMode.Additive);
         Scene widowScene = SceneManager.GetSceneByName(sourceScene);
         widowClone = Object.Instantiate( 
@@ -79,6 +88,11 @@ internal static class WidowSceneLoader
         await SceneManager.UnloadSceneAsync(sourceScene);
 
         return widowClone;
+    }
+
+    private static void LoadAsset(string assetPath)
+    {
+        var assets1b = AssetBundle.LoadFromFile(Path.Combine(bellsFolder, assetPath.ToLower()));
     }
     public static GameObject FindGameObjectInChildren(string gameObjectName, GameObject parent)
     {
