@@ -6,6 +6,8 @@ using BepInEx.Logging;
 using HarmonyLib;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
+using MonoMod.Cil;
+using MonoMod.RuntimeDetour;
 using Silksong.FsmUtil;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -23,7 +25,6 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     private static RevoltAndDevotionPlugin Instance { get; set; } = null!;
     private static bool foundWidowControl;
     private static bool foundSinnerControl;
-    private static bool widowP3;
     private static PlayMakerFSM widowControl;
     private static PlayMakerFSM sinnerControl;
     private static HealthManager widowHealthManager;
@@ -33,6 +34,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     private const int WIDOW_PHASE_2 = 1000;
     private const int WIDOW_PHASE_3 = 630;
     private static bool p2ForBoth;
+    private static GameObject widowClone;
     private void Awake()
     {
         Instance = this;
@@ -43,27 +45,26 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     public void OnDisable() => SceneManager.sceneLoaded -= sceneLoadSetup;
     private void sceneLoadSetup(Scene scene, LoadSceneMode mode)
     {
-        switch (scene.name)
+        if (scene.name != "Slab_10b")
         {
-            case "Slab_10b":
-                SpawnWidow();
-                return;
-            default:
-                //! RESET LOGIC HERE
-                break;
+            DeathReset();
+            return;
         }
+        SpawnWidow();
     }
     private static async void SpawnWidow()
     {
         var widow = await WidowSceneLoader.LoadWidowIntoScene(
             sourceScene: "Belltown_Shrine", 
-            widowRootName: "Spinner Boss", 
             targetScene: SceneManager.GetSceneByName("Slab_10b"));
         SetupWidow(widow);
     }
-    private static void SetupWidow(GameObject widowClone)
+    private static void SetupWidow(GameObject widowCloneP)
     {
+        widowClone = widowCloneP;
         widowClone.transform.position = new Vector3(47, WIDOW_GROUND, 0f);
+        var websBehind = WidowSceneLoader.FindGameObjectInChildren("Bellshrine Sequence Bellhart", widowClone);
+        websBehind.transform.position = new Vector3(websBehind.transform.position.x, websBehind.transform.position.y, 0.3f);
         var spinnerBoss = WidowSceneLoader.FindGameObjectInChildren("Spinner Boss", widowClone);
         widowControl = spinnerBoss.LocateMyFSM("Control");
         widowHealthManager = widowControl.gameObject.GetComponent<HealthManager>();
@@ -100,8 +101,6 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         
         widowHealthManager.hp = WIDOW_PHASE_1;
         widowControl.GetLastActionOfType<CompareHP>("Phase Check")!.integer2 = WIDOW_PHASE_2;
-        
-        widowControl.Fsm.manualUpdate = true;
         widowClone.SetActive(true);
         PlayerData.instance.encounteredFirstWeaver = true;
     }
@@ -133,6 +132,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     [HarmonyPatch(typeof(FsmState), "OnEnter")]
     private static void OnFsmStateEntered(FsmState __instance)
     {
+        if (__instance.name == "Hornet Dead") DeathReset();
         switch (__instance.Fsm.FsmComponent.name)
         {
             case "First Weaver":
@@ -141,7 +141,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
                     sinnerControl = __instance.Fsm.FsmComponent;
                     sinnerHealthManager = sinnerControl.gameObject.GetComponent<HealthManager>();
                     foundSinnerControl = true;
-                    widowControl.SetState("Set Intro Pos");
+                    widowControl.SetState("Intro In");
                     widowControl.gameObject.transform.position = new Vector3(32, 12, 0f);
                     widowControl.Fsm.manualUpdate = false;
                     Destroy(sinnerControl.gameObject.LocateMyFSM("Fake Death"));
@@ -155,6 +155,13 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
                 WidowHandler(__instance.name);
                 break;
         }
+    }
+    private static void DeathReset()
+    {
+        foundWidowControl = false;
+        foundSinnerControl = false;
+        p2ForBoth = false;
+        Destroy(widowClone);
     }
     private static void SinnerHandler(string stateName)
     {
