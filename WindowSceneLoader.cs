@@ -1,14 +1,11 @@
-﻿using System;
-using System.Collections;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using HutongGames.PlayMaker.Actions;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
-using Silksong.FsmUtil;
+using RevoltAndDevotion;
 using Object = UnityEngine.Object;
 
 internal static class WidowSceneLoader
@@ -37,9 +34,7 @@ internal static class WidowSceneLoader
         }
     );
     private static AssetBundle? sceneBundle;
-    private static GameObject? _Managers;
-    private static GameObject? widowClone;
-    private static AssetBundle[] loadedAssetBundles;
+    private static bool loadedAssets;
     public static async Task<GameObject> LoadWidowIntoScene(
         string sourceScene,
         Scene targetScene
@@ -47,8 +42,10 @@ internal static class WidowSceneLoader
     {
         sceneBundle?.Unload(true); 
         sceneBundle = null;
-        string bundlePath = Path.Combine(sceneFolder, $"{sourceScene}.bundle".ToLower());
-        sceneBundle = AssetBundle.LoadFromFile(bundlePath);
+        sceneBundle = AssetBundle.LoadFromFile(Path.Combine(sceneFolder, $"{sourceScene}.bundle".ToLower()));
+
+        //? Ground bell telegraph, the animation with threads pulling bells up
+        LoadAsset(@"atlases_assets_assets\sprites\_atlases\spinner_thread_pull.spriteatlas.bundle");
         LoadAsset("materials_assets_areabell.bundle");
         LoadAsset("tk2dcollections_assets_areabell.bundle");
         LoadAsset("localpoolprefabs_assets_areabell.bundle");
@@ -61,16 +58,16 @@ internal static class WidowSceneLoader
         LoadAsset("audiocuesdynamic_assets_areabell.bundle");
         LoadAsset("sfxstatic_assets_areabell.bundle");
         LoadAsset("audiocuesstatic_assets_areabell.bundle");
-        //TODO: TRY FIXING MISSING THREADS ON GROUND BELLS
+
         //TODO: FIX ERRORS WHEN LOADING THESE EVERY TIME, MAYBE STORE THEM AND UNLOAD THEM ALL ON DEATH OR SCENE EXIT OR SOMETHING IDK
         
         await SceneManager.LoadSceneAsync(sourceScene, LoadSceneMode.Additive);
         Scene widowScene = SceneManager.GetSceneByName(sourceScene);
-        widowClone = Object.Instantiate( 
+        
+        var widowClone = Object.Instantiate( 
              FindGameObjectInChildren("Boss Scene", 
               FindGameObjectInChildren("Normal World", 
               widowScene.GetRootGameObjects().FirstOrDefault(go => go.name == "Black Thread States Thread Only Variant")!)));
-        _Managers = widowScene.GetRootGameObjects().FirstOrDefault(go => go.name == "_Managers")!;
 
         GameObject.Destroy(FindGameObjectInChildren("Gates", widowClone));
         GameObject.Destroy(FindGameObjectInChildren("CamLock B", widowClone));
@@ -78,29 +75,19 @@ internal static class WidowSceneLoader
         GameObject.Destroy(FindGameObjectInChildren("Bell Bench", widowClone));
         GameObject.Destroy(FindGameObjectInChildren("Challenge Region", widowClone));
         GameObject.Destroy(FindGameObjectInChildren("Speak Region", widowClone));
-        var spinnerBoss = FindGameObjectInChildren("Spinner Boss", widowClone);
-        var bindBox = spinnerBoss.GetComponent<ConstrainPosition>();
-        bindBox.constrainX = true;
-        bindBox.xMin = 23.4001f;
-        bindBox.xMax = 53.5146f;
 
         SceneManager.MoveGameObjectToScene(widowClone, targetScene);
-        SceneManager.MoveGameObjectToScene(Object.Instantiate(_Managers), targetScene);
-
-        var keepObjects = new Hook(typeof(AssetBundle).GetMethod(nameof(AssetBundle.UnloadAsync)), to: (RuntimeILReferenceBag.FastDelegateInvokers.Func<AssetBundle, bool, AssetBundleUnloadOperation> orig, AssetBundle self, bool _) => orig(self, false));
-        
+        SceneManager.MoveGameObjectToScene(Object.Instantiate(widowScene.GetRootGameObjects().FirstOrDefault(go => go.name == "_Managers")!), targetScene);
         await SceneManager.UnloadSceneAsync(sourceScene);
-
+        
+        if (!loadedAssets)
+        {
+            var keepObjects = new Hook(typeof(AssetBundle).GetMethod(nameof(AssetBundle.UnloadAsync)), to: (RuntimeILReferenceBag.FastDelegateInvokers.Func<AssetBundle, bool, AssetBundleUnloadOperation> orig, AssetBundle self, bool _) => orig(self, false));
+            loadedAssets = true;
+        }
         return widowClone;
     }
-    public static void UnloadAssets()
-    {
-        
-    }
-    private static void LoadAsset(string assetPath)
-    {
-        var assets = AssetBundle.LoadFromFile(Path.Combine(bellsFolder, assetPath.ToLower()));
-    }
+    private static void LoadAsset(string assetPath) => AssetBundle.LoadFromFile(Path.Combine(bellsFolder, assetPath.ToLower()));
     public static GameObject FindGameObjectInChildren(string gameObjectName, GameObject parent)
     {
         GameObject result = null;
@@ -108,10 +95,3 @@ internal static class WidowSceneLoader
         return result!;
     }
 }
-
-/*
-Black Thread States Thread Only Variant
-Normal World
-Boss Scene
-Spinner Boss
-*/

@@ -71,6 +71,10 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         var websBehind = WidowSceneLoader.FindGameObjectInChildren("Bellshrine Sequence Bellhart", widowClone);
         websBehind.transform.position = new Vector3(websBehind.transform.position.x, websBehind.transform.position.y, 0.3f);
         var spinnerBoss = WidowSceneLoader.FindGameObjectInChildren("Spinner Boss", widowClone);
+        var bindBox = spinnerBoss.GetComponent<ConstrainPosition>();
+        bindBox.constrainX = true;
+        bindBox.xMin = 23.4001f;
+        bindBox.xMax = 53.5146f;
         widowControl = spinnerBoss.LocateMyFSM("Control");
         widowHealthManager = widowControl.gameObject.GetComponent<HealthManager>();
         foundWidowControl = true;
@@ -119,8 +123,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     {
         if (__instance.name.StartsWith("Spinner AtkBell"))
         {
-            //TODO: This runs for every time a bell is pulled from the pool, but the bells in the pool eventually
-            //TODO: delete all the Wall L/R states, this means we run RemoveEventFromState for every bell pull, optimize!!
+            log("WE HAVE DONE IT ONCE BROMINE NITRATE BROCHACHO BODIE");
             RemoveEventFromState(__instance, "Air", "WALL L");
             RemoveEventFromState(__instance, "Air", "WALL R");
         }
@@ -153,6 +156,8 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
                     Destroy(sinnerControl.gameObject.LocateMyFSM("Stun Control"));
                     Destroy(widowControl.gameObject.LocateMyFSM("Fake Death"));
                     Destroy(widowControl.gameObject.LocateMyFSM("Stun Control"));
+                    widowControl.GetState("Death Stagger F")!.RemoveAction(14);
+                    widowControl.GetState("Death Stagger")!.RemoveAction(18);
                 }
                 SinnerHandler(__instance.name);
                 break;
@@ -172,7 +177,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     {
         switch (stateName)
         {
-
+            
         }
     }
     private static void WidowHandler(string stateName)
@@ -191,7 +196,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         widowControl.Fsm.manualUpdate = true;
     }
     private static void SetWidowPos(Vector3 newPos) => widowControl.gameObject.transform.position = newPos;
-    private static int lastSinnerHp = 0;
+    private static int lastSinnerHp;
     private void LateUpdate()
     {
         if (!foundWidowControl || !foundSinnerControl) return;
@@ -200,26 +205,27 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
             SetWidowPos(new Vector3(widowControl.gameObject.transform.position.x, 12, 0));
             if (widowControl.ActiveStateName.StartsWith("DashSlash") && !widowControl.ActiveStateName.EndsWith("Land")) widowControl.SetState("DashSlash Land");
         }
-        if (sinnerHealthManager.hp != widowHealthManager.hp)
+        if (sinnerHealthManager.hp == widowHealthManager.hp) return;
+        var sharedHp = lastSinnerHp >= sinnerHealthManager.hp
+            ? Math.Min(sinnerHealthManager.hp, widowHealthManager.hp)
+            : Math.Max(sinnerHealthManager.hp, widowHealthManager.hp);
+        if (!p2ForBoth && sharedHp < WIDOW_PHASE_3)
         {
-            var sharedHp = lastSinnerHp >= sinnerHealthManager.hp
-                ? Math.Min(sinnerHealthManager.hp, widowHealthManager.hp)
-                : Math.Max(sinnerHealthManager.hp, widowHealthManager.hp);
-            sinnerHealthManager.hp = sharedHp;
-            widowHealthManager.hp = sharedHp;
-            if (!p2ForBoth && widowHealthManager.hp < WIDOW_PHASE_3)
-            {
-                sinnerControl.SetState("Death Stagger F");
-                widowControl.SetState("Death Stagger F");
-                p2ForBoth = true;
-            }
-            if (sinnerHealthManager.hp <= 0 || widowHealthManager.hp <= 0)
-            {
-                sinnerHealthManager.Die(0, AttackTypes.Generic, false);
-                widowHealthManager.Die(0, AttackTypes.Generic, false);
-            }
-            lastSinnerHp = sinnerHealthManager.hp;
+            sinnerControl.SetState("Death Stagger F");
+            widowControl.SetState("Death Stagger F");
+            p2ForBoth = true;
         }
+        if (sinnerHealthManager.hp <= 0 || widowHealthManager.hp <= 0)
+        {
+            sinnerHealthManager.Die(0, AttackTypes.Generic, false);
+            widowHealthManager.Die(0, AttackTypes.Generic, false);
+            foundWidowControl = false;
+            foundSinnerControl = false;
+            p2ForBoth = false;
+        }
+        sinnerHealthManager.hp = sharedHp;
+        widowHealthManager.hp = sharedHp;
+        lastSinnerHp = sinnerHealthManager.hp;
     }
 }
 //! Slab_10b
