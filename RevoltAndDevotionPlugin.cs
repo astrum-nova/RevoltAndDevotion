@@ -41,6 +41,11 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         Logger.LogInfo($"Plugin {Name} ({Id}) has loaded!");
         Harmony.CreateAndPatchAll(typeof(RevoltAndDevotionPlugin));
     }
+    public IEnumerator Start()
+    {
+        yield return new WaitForSeconds(2f);
+        Harmony.CreateAndPatchAll(typeof(TitleNamePatch));
+    }
     public void OnEnable() => SceneManager.sceneLoaded += sceneLoadSetup;
     public void OnDisable() => SceneManager.sceneLoaded -= sceneLoadSetup;
     private void sceneLoadSetup(Scene scene, LoadSceneMode mode)

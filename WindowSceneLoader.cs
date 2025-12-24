@@ -37,18 +37,16 @@ internal static class WidowSceneLoader
         }
     );
     private static AssetBundle? sceneBundle;
-    private static AssetBundle? bellsBundle;
     private static GameObject? _Managers;
     private static GameObject? widowClone;
+    private static AssetBundle[] loadedAssetBundles;
     public static async Task<GameObject> LoadWidowIntoScene(
         string sourceScene,
         Scene targetScene
     )
     {
         sceneBundle?.Unload(true); 
-        bellsBundle?.Unload(true);
         sceneBundle = null;
-        bellsBundle = null;
         string bundlePath = Path.Combine(sceneFolder, $"{sourceScene}.bundle".ToLower());
         sceneBundle = AssetBundle.LoadFromFile(bundlePath);
         LoadAsset("materials_assets_areabell.bundle");
@@ -59,6 +57,10 @@ internal static class WidowSceneLoader
         LoadAsset("fsmtemplates_assets_areabell.bundle");
         LoadAsset("animations_assets_areabell.bundle");
         LoadAsset("textures_assets_areabell.bundle");
+        LoadAsset("sfxdynamic_assets_areabell.bundle");
+        LoadAsset("audiocuesdynamic_assets_areabell.bundle");
+        LoadAsset("sfxstatic_assets_areabell.bundle");
+        LoadAsset("audiocuesstatic_assets_areabell.bundle");
         //TODO: TRY FIXING MISSING THREADS ON GROUND BELLS
         //TODO: FIX ERRORS WHEN LOADING THESE EVERY TIME, MAYBE STORE THEM AND UNLOAD THEM ALL ON DEATH OR SCENE EXIT OR SOMETHING IDK
         
@@ -78,7 +80,9 @@ internal static class WidowSceneLoader
         GameObject.Destroy(FindGameObjectInChildren("Speak Region", widowClone));
         var spinnerBoss = FindGameObjectInChildren("Spinner Boss", widowClone);
         var bindBox = spinnerBoss.GetComponent<ConstrainPosition>();
-        bindBox.constrainX = false;
+        bindBox.constrainX = true;
+        bindBox.xMin = 23.4001f;
+        bindBox.xMax = 53.5146f;
 
         SceneManager.MoveGameObjectToScene(widowClone, targetScene);
         SceneManager.MoveGameObjectToScene(Object.Instantiate(_Managers), targetScene);
@@ -89,10 +93,13 @@ internal static class WidowSceneLoader
 
         return widowClone;
     }
-
+    public static void UnloadAssets()
+    {
+        
+    }
     private static void LoadAsset(string assetPath)
     {
-        var assets1b = AssetBundle.LoadFromFile(Path.Combine(bellsFolder, assetPath.ToLower()));
+        var assets = AssetBundle.LoadFromFile(Path.Combine(bellsFolder, assetPath.ToLower()));
     }
     public static GameObject FindGameObjectInChildren(string gameObjectName, GameObject parent)
     {
