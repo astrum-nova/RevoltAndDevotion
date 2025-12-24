@@ -59,6 +59,11 @@ internal static class WidowSceneLoader
         LoadAsset("sfxstatic_assets_areabell.bundle");
         LoadAsset("audiocuesstatic_assets_areabell.bundle");
 
+        if (!loadedAssets)
+        {
+            var keepObjects = new Hook(typeof(AssetBundle).GetMethod(nameof(AssetBundle.UnloadAsync)), to: (RuntimeILReferenceBag.FastDelegateInvokers.Func<AssetBundle, bool, AssetBundleUnloadOperation> orig, AssetBundle self, bool _) => orig(self, false));
+            loadedAssets = true;
+        }
         //TODO: FIX ERRORS WHEN LOADING THESE EVERY TIME, MAYBE STORE THEM AND UNLOAD THEM ALL ON DEATH OR SCENE EXIT OR SOMETHING IDK
         
         await SceneManager.LoadSceneAsync(sourceScene, LoadSceneMode.Additive);
@@ -80,11 +85,6 @@ internal static class WidowSceneLoader
         SceneManager.MoveGameObjectToScene(Object.Instantiate(widowScene.GetRootGameObjects().FirstOrDefault(go => go.name == "_Managers")!), targetScene);
         await SceneManager.UnloadSceneAsync(sourceScene);
         
-        if (!loadedAssets)
-        {
-            var keepObjects = new Hook(typeof(AssetBundle).GetMethod(nameof(AssetBundle.UnloadAsync)), to: (RuntimeILReferenceBag.FastDelegateInvokers.Func<AssetBundle, bool, AssetBundleUnloadOperation> orig, AssetBundle self, bool _) => orig(self, false));
-            loadedAssets = true;
-        }
         return widowClone;
     }
     private static void LoadAsset(string assetPath) => AssetBundle.LoadFromFile(Path.Combine(bellsFolder, assetPath.ToLower()));

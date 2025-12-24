@@ -121,12 +121,9 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     [HarmonyPatch(typeof(PlayMakerFSM), "Start")]
     private static void FixBellAirBounce(PlayMakerFSM __instance)
     {
-        if (__instance.name.StartsWith("Spinner AtkBell"))
-        {
-            log("WE HAVE DONE IT ONCE BROMINE NITRATE BROCHACHO BODIE");
-            RemoveEventFromState(__instance, "Air", "WALL L");
-            RemoveEventFromState(__instance, "Air", "WALL R");
-        }
+        if (!__instance.name.StartsWith("Spinner AtkBell")) return;
+        RemoveEventFromState(__instance, "Air", "WALL L");
+        RemoveEventFromState(__instance, "Air", "WALL R");
     }
     public static void RemoveEventFromState(PlayMakerFSM fsm, string stateName, string eventName)
     {
@@ -158,6 +155,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
                     Destroy(widowControl.gameObject.LocateMyFSM("Stun Control"));
                     widowControl.GetState("Death Stagger F")!.RemoveAction(14);
                     widowControl.GetState("Death Stagger")!.RemoveAction(18);
+                    widowTransform = widowControl.gameObject.transform;
                 }
                 SinnerHandler(__instance.name);
                 break;
@@ -197,25 +195,26 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     }
     private static void SetWidowPos(Vector3 newPos) => widowControl.gameObject.transform.position = newPos;
     private static int lastSinnerHp;
+    private static Transform widowTransform;
     private void LateUpdate()
     {
         if (!foundWidowControl || !foundSinnerControl) return;
-        if (widowControl.gameObject.transform.position.y < 12)
+        if (widowTransform.position.y < 12)
         {
             SetWidowPos(new Vector3(widowControl.gameObject.transform.position.x, 12, 0));
             if (widowControl.ActiveStateName.StartsWith("DashSlash") && !widowControl.ActiveStateName.EndsWith("Land")) widowControl.SetState("DashSlash Land");
         }
-        if (sinnerHealthManager.hp == widowHealthManager.hp) return;
-        var sharedHp = lastSinnerHp >= sinnerHealthManager.hp
-            ? Math.Min(sinnerHealthManager.hp, widowHealthManager.hp)
-            : Math.Max(sinnerHealthManager.hp, widowHealthManager.hp);
+        var sinnerHp = sinnerHealthManager.hp;
+        var widowHp = widowHealthManager.hp;
+        if (sinnerHp == widowHp) return;
+        var sharedHp = lastSinnerHp >= sinnerHp ? Math.Min(sinnerHp, widowHp) : Math.Max(sinnerHp, widowHp);
         if (!p2ForBoth && sharedHp < WIDOW_PHASE_3)
         {
             sinnerControl.SetState("Death Stagger F");
             widowControl.SetState("Death Stagger F");
             p2ForBoth = true;
         }
-        if (sinnerHealthManager.hp <= 0 || widowHealthManager.hp <= 0)
+        if (sinnerHp <= 0 || widowHp <= 0)
         {
             sinnerHealthManager.Die(0, AttackTypes.Generic, false);
             widowHealthManager.Die(0, AttackTypes.Generic, false);
@@ -225,7 +224,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         }
         sinnerHealthManager.hp = sharedHp;
         widowHealthManager.hp = sharedHp;
-        lastSinnerHp = sinnerHealthManager.hp;
+        lastSinnerHp = sinnerHp;
     }
 }
 //! Slab_10b
