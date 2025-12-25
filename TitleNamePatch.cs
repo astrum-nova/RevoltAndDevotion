@@ -9,9 +9,11 @@ public class TitleNamePatch
 {
     private static void Postfix(string key, string sheetTitle, ref string __result)
     {
-        if (key == "FIRST_WEAVER_SUPER") __result = "First Sinner and Widow";
-        if (key == "SPINNER_SUPER") __result = "First Sinner and Widow";
-        if (key == "FIRST_WEAVER_MAIN") __result = "Revolt and Devotion";
-        if (key == "SPINNER_MAIN") __result = "Revolt and Devotion";
+        __result = key switch
+        {
+            "FIRST_WEAVER_SUPER" or "SPINNER_SUPER" => "First Sinner and Widow",
+            "FIRST_WEAVER_MAIN" or "SPINNER_MAIN" => "Revolt and Devotion",
+            _ => __result
+        };
     }
 }

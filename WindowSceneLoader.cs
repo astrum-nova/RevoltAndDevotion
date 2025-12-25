@@ -40,7 +40,7 @@ internal static class WidowSceneLoader
         Scene targetScene
     )
     {
-        sceneBundle?.Unload(true); 
+        if (sceneBundle != null) sceneBundle.Unload(true);
         sceneBundle = null;
         sceneBundle = AssetBundle.LoadFromFile(Path.Combine(sceneFolder, $"{sourceScene}.bundle".ToLower()));
 
@@ -64,7 +64,6 @@ internal static class WidowSceneLoader
             var keepObjects = new Hook(typeof(AssetBundle).GetMethod(nameof(AssetBundle.UnloadAsync)), to: (RuntimeILReferenceBag.FastDelegateInvokers.Func<AssetBundle, bool, AssetBundleUnloadOperation> orig, AssetBundle self, bool _) => orig(self, false));
             loadedAssets = true;
         }
-        //TODO: FIX ERRORS WHEN LOADING THESE EVERY TIME, MAYBE STORE THEM AND UNLOAD THEM ALL ON DEATH OR SCENE EXIT OR SOMETHING IDK
         
         await SceneManager.LoadSceneAsync(sourceScene, LoadSceneMode.Additive);
         Scene widowScene = SceneManager.GetSceneByName(sourceScene);
