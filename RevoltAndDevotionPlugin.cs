@@ -6,8 +6,6 @@ using BepInEx.Logging;
 using HarmonyLib;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
-using MonoMod.Cil;
-using MonoMod.RuntimeDetour;
 using Silksong.FsmUtil;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -95,25 +93,25 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         widowControl.GetFirstActionOfType<FloatCompare>("Aim SlamString")!.float2 = 52;
         widowControl.GetLastActionOfType<FloatCompare>("Aim SlamString")!.float2 = 25;
         widowControl.GetLastActionOfType<Wait>("Death Stagger F")!.time = 1.2f;
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams L"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams L 2"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams R"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams R 2"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams Mid"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams Mid 2"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams Outer"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams Outer 2"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 1"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 2"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 3"));
-        shiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 4"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams L"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams L 2"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams R"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams R 2"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams Mid"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams Mid 2"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams Outer"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Slams Outer 2"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 1"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 2"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 3"));
+        ShiftSlams(widowControl.GetActionsOfType<SpawnObjectFromGlobalPoolDelay>("Ptn 4"));
         
         widowHealthManager.hp = WIDOW_PHASE_1;
         widowControl.GetLastActionOfType<CompareHP>("Phase Check")!.integer2 = WIDOW_PHASE_2;
         widowClone.SetActive(true);
         PlayerData.instance.encounteredFirstWeaver = true;
     }
-    private static void shiftSlams(SpawnObjectFromGlobalPoolDelay[] bells)
+    private static void ShiftSlams(SpawnObjectFromGlobalPoolDelay[] bells)
     {
         foreach (var t in bells) t.position.Value -= new Vector3(14.5f, 0, 0);
     }
@@ -122,6 +120,9 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     private static void FixBellAirBounce(PlayMakerFSM __instance)
     {
         if (!__instance.name.StartsWith("Spinner AtkBell")) return;
+        
+        //TODO: Remove the bell if it spawns outside of the arena so it doesnt telephrag
+        
         RemoveEventFromState(__instance, "Air", "WALL L");
         RemoveEventFromState(__instance, "Air", "WALL R");
     }
@@ -141,6 +142,7 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         switch (__instance.Fsm.FsmComponent.name)
         {
             case "First Weaver":
+            {
                 if (!foundSinnerControl && __instance.name is "Refight Appear" or "Intro Flourish")
                 {
                     sinnerControl = __instance.Fsm.FsmComponent;
@@ -157,10 +159,12 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
                     widowControl.GetState("Death Stagger")!.RemoveAction(18);
                     widowTransform = widowControl.gameObject.transform;
                 }
-                SinnerHandler(__instance.name);
+
                 break;
-            case "Spinner Boss":
-                WidowHandler(__instance.name);
+            }
+            case "Spinner Boss" when __instance.name == "Death Stagger":
+                widowControl.SetState("Tele Out");
+                Instance.StartCoroutine(StopWidowAfterDeath());
                 break;
         }
     }
@@ -170,23 +174,6 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         foundSinnerControl = false;
         p2ForBoth = false;
         Destroy(widowClone);
-    }
-    private static void SinnerHandler(string stateName)
-    {
-        switch (stateName)
-        {
-            
-        }
-    }
-    private static void WidowHandler(string stateName)
-    {
-        switch (stateName)
-        {
-            case "Death Stagger":
-                widowControl.SetState("Tele Out");
-                Instance.StartCoroutine(StopWidowAfterDeath());
-                break;
-        }
     }
     private static IEnumerator StopWidowAfterDeath()
     {
@@ -206,13 +193,13 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
         }
         var sinnerHp = sinnerHealthManager.hp;
         var widowHp = widowHealthManager.hp;
-        if (sinnerHp == widowHp) return;
         var sharedHp = lastSinnerHp >= sinnerHp ? Math.Min(sinnerHp, widowHp) : Math.Max(sinnerHp, widowHp);
         if (!p2ForBoth && sharedHp < WIDOW_PHASE_3)
         {
             sinnerControl.SetState("Death Stagger F");
             widowControl.SetState("Death Stagger F");
             p2ForBoth = true;
+            sharedHp = WIDOW_PHASE_3;
         }
         if (sinnerHp <= 0 || widowHp <= 0)
         {
