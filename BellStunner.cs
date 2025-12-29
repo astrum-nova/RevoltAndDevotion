@@ -9,6 +9,7 @@ public class BellStunner : MonoBehaviour
     private bool deflected;
     private void OnTriggerEnter2D(Collider2D collision)
     {
+        if (!RevoltAndDevotionPlugin.foundWidowControl || !RevoltAndDevotionPlugin.foundSinnerControl) return;
         if (RevoltAndDevotionPlugin.sinnerControl.ActiveStateName is "Death Stagger F" or "Death Stagger End" or "Set P2 Start") return;
         if (collision.gameObject.name.Contains("Slash")) deflected = true;
         if (RevoltAndDevotionPlugin.sinnerControl != null && collision.gameObject == RevoltAndDevotionPlugin.sinnerControl.gameObject && deflected)

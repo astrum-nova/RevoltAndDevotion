@@ -21,13 +21,13 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     //! public static void log(string msg) => logger.LogInfo(msg);
     //! DEBUG
     private static RevoltAndDevotionPlugin Instance { get; set; } = null!;
-    private static bool foundWidowControl;
-    private static bool foundSinnerControl;
+    public static bool foundWidowControl;
+    public static bool foundSinnerControl;
     private static bool p2ForBoth;
     private static int lastSinnerHp;
-    private const int PHASE_1_HP = 1300;
-    private const int PHASE_2_HP = 1000;
-    private const int PHASE_3_HP = 630;
+    private static int PHASE_1_HP = 1300;
+    private static int PHASE_2_HP = 1000;
+    private static int PHASE_3_HP = 630;
     private const float WIDOW_GROUND = 18.5f;
     public static PlayMakerFSM widowControl;
     public static PlayMakerFSM sinnerControl;
@@ -39,6 +39,24 @@ public partial class RevoltAndDevotionPlugin : BaseUnityPlugin
     {
         Instance = this;
         Logger.LogInfo($"Plugin {Name} ({Id}) has loaded!");
+        PHASE_1_HP = Config.Bind(
+            "Revolt And Devotion",
+            "Phase 1 HP",
+            1300,
+            "Sets the starting HP"
+        ).Value;
+        PHASE_2_HP = Config.Bind(
+            "Revolt And Devotion",
+            "Phase 2 HP",
+            1000,
+            "Sets the HP where widow unlocks the mass bells attack"
+        ).Value;
+        PHASE_3_HP = Config.Bind(
+            "Revolt And Devotion",
+            "Phase 3 HP",
+            630,
+            "Sets the HP for phase 2"
+        ).Value;
         Harmony.CreateAndPatchAll(typeof(RevoltAndDevotionPlugin));
     }
     public IEnumerator Start()
