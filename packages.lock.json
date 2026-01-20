@@ -48,12 +48,12 @@
       },
       "Silksong.FsmUtil": {
         "type": "Direct",
-        "requested": "[0.3.3, )",
-        "resolved": "0.3.3",
-        "contentHash": "i7kFbhx2hpGp4AMGvrpLrziMHh8TV12fU1Zs47L9ixZ4wqrhoMdQoQhqEDTwJQJ0UmcO3uew25oHKnWVPHr85A==",
+        "requested": "[0.3.7, )",
+        "resolved": "0.3.7",
+        "contentHash": "JWsIBDfV7WswIUcAFSzbigqqEdHgxLv1JVMPmpk8jtbgimgfS8LiQbvuAjN2gHd++tJKtubjAAhq7S0QDfXYtA==",
         "dependencies": {
           "BepInEx.Core": "5.4.21",
-          "Silksong.GameLibs": "1.1.0-silksong1.0.28714",
+          "HarmonyX": "2.9.0",
           "UnityEngine.Modules": "6000.0.50"
         }
       },
